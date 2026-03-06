@@ -114,6 +114,8 @@ actor CLIApp {
 
     private let fmBackend = FoundationModelsBackend()
     private let mlxBackend = MLXBackend()
+    private static let historyPath = NSHomeDirectory() + "/.perspective_history"
+    private let lineEditor = LineEditor(historyPath: CLIApp.historyPath)
 
     private var activeBackend: Backend = .fm
     private var isRunning = true
@@ -256,22 +258,23 @@ actor CLIApp {
 
         // Main chat loop
         while isRunning {
-            // Show prompt based on active backend
+            let promptStr: String
             switch activeBackend {
             case .fm:
-                print("\u{001B}[94m[FM] You:\u{001B}[0m ", terminator: "")
+                promptStr = "\u{001B}[94m[FM] You:\u{001B}[0m "
             case .mlx:
                 let modelShort = await mlxBackend.getModelId().components(separatedBy: "/").last ?? "MLX"
-                print("\u{001B}[93m[MLX:\(modelShort)] You:\u{001B}[0m ", terminator: "")
+                promptStr = "\u{001B}[93m[MLX:\(modelShort)] You:\u{001B}[0m "
             }
-            fflush(stdout)
 
-            guard let input = readLine(strippingNewline: true) else {
-                break  // EOF
+            guard let input = lineEditor.getLine(prompt: promptStr) else {
+                break  // EOF (Ctrl-D)
             }
 
             let trimmed = input.trimmingCharacters(in: .whitespacesAndNewlines)
             if trimmed.isEmpty { continue }
+
+            lineEditor.addHistory(trimmed)
 
             // Handle commands
             if trimmed.hasPrefix("/") {
